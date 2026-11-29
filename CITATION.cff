@@ -7,8 +7,8 @@ authors:
     given-names: "Krishiykeishav"
     affiliation: "Vellore Institute of Technology (VIT), Vellore"
 repository-code: "https://github.com/hj6403082-glitch/neuromorphic-ssa-benchmark"
-version: "1.0.0"
-date-released: "2026-11-29"
+version: "v1.0"
+date-released: "2026-11-30"
 keywords:
   - space situational awareness
   - neuromorphic vision
