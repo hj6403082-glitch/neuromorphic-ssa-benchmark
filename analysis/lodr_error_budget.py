@@ -84,7 +84,7 @@ def print_tables():
         )
 
     print("\nNote: Against 3 km (+/-1500 urad), P_in = 100% for all trackers -> P_capture = Recall.")
-    print("      Against 100 m (+/-50 urad), 6.5 px RMSE (~201 urad) misses for ALL trackers even with prediction;")
+    print("      Against 100 m (+/-50 urad), 6.27 px RMSE (~194 urad) misses for ALL trackers even with prediction;")
     print("      closing the 100 m handoff directly requires <= 7.5 urad/px optics or an intermediate tracking stage.")
 
     r1, r2 = R_EARTH + 800e3, R_EARTH + 200e3

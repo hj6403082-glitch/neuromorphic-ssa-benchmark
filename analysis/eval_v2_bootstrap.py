@@ -59,7 +59,6 @@ def match_targets_in_pass(preds, gt_tracks, radius_px=40.0):
             rmse = float(np.sqrt(np.mean((px - gx) ** 2 + (py - gy) ** 2)))
             cost[gi, pi] = rmse
     cost[cost > radius_px] = 1e6
-    cost[cost > radius_px] = 1e6
     ri, ci = linear_sum_assignment(cost)
     for r, c in zip(ri, ci):
         if cost[r, c] <= radius_px:

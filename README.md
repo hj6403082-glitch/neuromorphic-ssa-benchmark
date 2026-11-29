@@ -37,14 +37,16 @@ Models trained **exclusively on synthetic data** evaluated zero-shot on real tel
 
 ### 3. Phase 4: Multi-Object Tracking (`sigmoid` + Focal Loss)
 
-Evaluated on `benchmark_mot_v2_test60` (**60 unseen synthetic passes, 189 targets**, `1000`-resample bootstrap 95% CIs). All trackers were tuned on an independent 30-pass validation split (`benchmark_mot_v2_val30`, `89` targets) and locked before test evaluation, with per-radius Hungarian gating (`cost >= r` masked prior to `linear_sum_assignment`).
+Evaluated **on the synthetic v2 benchmark** (`benchmark_mot_v2_test60`: **60 unseen synthetic passes, 189 targets**, `1000`-resample bootstrap 95% CIs). All trackers were tuned on an independent 30-pass validation split (`benchmark_mot_v2_val30`, `89` targets) by maximizing `F1@40` and locked before test evaluation, with per-radius Hungarian gating (`cost > r` masked prior to `linear_sum_assignment`).
 
-| Tracker (val30-locked) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`SNN v2` (`pt=0.45, mm=30, mh=15`)** | **59.8% [52.4, 66.8]** | **67.7% [60.3, 75.3]** | **63.5 [57.5, 68.9]** | 0.90 | 50 | 6.27 px |
-| `30 fps proxy` (`t=2, c=6, h=4`) | 29.1% [22.5, 34.7] | 60.4% [53.2, 68.3] | 39.3 [32.7, 44.7] | **0.60** | **40** | **3.49 px** |
-| `60 fps proxy` (`t=1, c=6, h=6`) | 54.0% [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 168 | 6.58 px |
-| `200 fps proxy` (`t=1, c=3, h=6`) | 33.9% [25.4, 42.0] | 17.4% [14.9, 20.3] | 23.0 [19.5, 26.5] | 5.07 | 348 | 6.69 px |
+| Tracker (val30-locked) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE | Common-Subset RMSE (`n=44`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`SNN v2` (`pt=0.45, mm=30, mh=15`)** | **59.8% [52.4, 66.8]** | **67.7% [60.3, 75.3]** | **63.5 [57.5, 68.9]** | 0.90 | 50 | 6.27 px | 5.57 px |
+| `30 fps proxy` (`t=2, c=6, h=4`) | 29.1% [22.5, 34.7] | 60.4% [53.2, 68.3] | 39.3 [32.7, 44.7] | **0.60** | **40** | **3.49 px** | 3.37 px |
+| `60 fps proxy` (`t=1, c=6, h=6`) | 54.0% [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 168 | 6.58 px | **3.15 px** |
+| `200 fps proxy` (`t=1, c=3, h=6`) | 33.9% [25.4, 42.0] | 17.4% [14.9, 20.3] | 23.0 [19.5, 26.5] | 5.07 | 348 | 6.69 px | 3.60 px |
+
+> **Matched-subset RMSE note:** The `30 fps` proxy's low overall RMSE (`3.49 px`) is a survivor-bias artifact of matching only the easiest `29.1%` of targets. On the `44 / 189` targets matched by all four trackers, all three frame proxies cluster at `3.15–3.60 px` (`60 fps` leads at `3.15 px`), while `SNN v2` is `5.57 px` (bounded by its `86×65` coarse grid).
 
 #### Recall vs. Target Event Density (`benchmark_mot_v2_test60`, `N=189` targets, 95% Bootstrap CI)
 
@@ -58,25 +60,37 @@ Evaluated on `benchmark_mot_v2_test60` (**60 unseen synthetic passes, 189 target
 
 ![Recall vs SNR](results/recall_vs_snr.png)
 
-#### Real-Sky ATIS Evaluation (`304×240`, Calibrated vs. 4 Untouched Holdout Windows)
+#### Real-Sky ATIS Evaluation (`304×240`, SNN vs. Frame Proxies on 4 Holdout/New Windows + `ISS_2_td`)
 
-To test synthetic-to-real transfer, we evaluated `snn_mot_best.pt` (synthetic-only) and `snn_mot_bg_transplant.pt` (fine-tuned on synthetic targets injected into real zero-object ATIS background streams `SL14RB_leap_1933_atis_td` and `SL8RB_1921_atis_td`) across **4 untouched EBSSA ATIS holdout windows (`6` targets)** plus `ISS_2_td`, using the `val30`-locked settings (`pt=0.45, mm=30, mh=15, hot_pixel_hz=30.0`):
+Using the `val30`-locked configurations across all trackers (`hot_pixel_hz=30.0` for SNNs):
 
-| Recording / Window | Role | `snn_mot_best.pt` (Synthetic) | `snn_mot_bg_transplant.pt` (Real ATIS BG) |
-| :--- | :--- | :---: | :---: |
-| `archenar_leos_1149_atis_td` (`59.0–63.0 s`) | Untouched holdout | `0/1` (`1` track) | `0/1` (`0` tracks) |
-| `canopus_leos_11_26_atis_td` (`29.5–32.5 s`) | Untouched holdout | `0/2` (`2` tracks) | `0/2` (`0` tracks) |
-| `canopus_leos_11_26_atis_td` (`69.0–73.0 s`) | Untouched holdout | `0/2` (`3` tracks) | `0/2` (`0` tracks) |
-| `sl3rb_00877_1940_atis_td` (`40.0–44.0 s`) | Untouched holdout | `0/1` (`0` tracks) | `0/1` (`0` tracks) |
-| **Untouched Holdout Total (4 windows)** | **Zero-shot real sky** | **`0/6`** | **`0/6`** |
-| `ISS_2_td` (`91.5–94.0 s`) | Calibrated reference | **`2/2`** (`7.36 px` RMSE, `8` tracks) | `0/2` (`0` tracks; `1/2` @ `35.57 px`, `15` tracks if `pt=0.20`) |
-| `ISS_2_td` (`78.0–80.0 s`) | Fainter reference | `0/2` (`0` tracks) | `0/2` (`0` tracks) |
+| Recording / Window | Role | `SNN v2` (Synth) | `BG-Transplant v1 / v2` | `30 fps` | `60 fps` | `200 fps` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `archenar_leos_1149_atis_td` (`59.0–63.0 s`) | New window | `0/1` (`1` trk) | `0/1` (`0` trk) | `0/2` | `0/2` | **`1/2`** (`5.9 px`) |
+| `canopus_leos_11_26_atis_td` (`29.5–32.5 s`) | Holdout | `0/2` (`2` trk) | `0/2` (`0` trk) | `0/2` | `0/2` | `0/2` |
+| `canopus_leos_11_26_atis_td` (`69.0–73.0 s`) | Holdout | `0/2` (`3` trk) | `0/2` (`0` trk) | `0/2` | `0/2` | `0/2` |
+| `sl3rb_00877_1940_atis_td` (`40.0–44.0 s`) | Holdout | `0/1` (`1` trk) | `0/1` (`0` trk) | `0/1` | `0/1` | `0/1` |
+| **4-Window Total** | **Real sky** | **`0/6`** | **`0/6`** | **`0/7`** | **`0/7`** | **`1/7`** |
+| `ISS_2_td` (`91.5–94.0 s`) | Calibrated ref | **`2/2`** (`7.36 px`) | `0/2` (`1/2` @ `5.26 px` if `pt=0.30` in v2) | `0/2` | `0/2` | `0/2` |
+| `ISS_2_td` (`78.0–80.0 s`) | Fainter ref | `0/2` (`0` trk) | `0/2` (`0` trk) | `0/1` | `0/1` | `0/1` |
 
-> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`0/6` on untouched ATIS holdouts). Background-transplant fine-tuning suppressed false-positive clutter but did not bridge the optical PSF and burst-structure gap between synthetic blobs and real orbital targets.
+#### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 
-#### Tuning Provenance Log
-* **Validation split:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`, disjoint from training and `benchmark_mot_v2_test60`).
-* **Evaluation fix:** Added per-radius Hungarian cost gating (`cost >= r -> 1e6`) in `eval/eval_mot_synth.py` and `analysis/eval_v2_bootstrap.py`, eliminating false bright-target misses where unclipped global assignment dropped valid `6–7 px` tracks.
+Measuring events within `10 px` of labeled GT trajectories explains why both synthetic-only and background-transplant models fail on real ATIS holdouts:
+
+| Domain | Event Rate (`ev/5 ms`) | Spatial Spread (`r_rms`) | Polarity (`ON%`) | Burstiness (`CV`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Real ATIS (6 windows)** | **`0.37–2.06`** | **`5.50–7.17 px`** | **`66.7–90.6%`** (`34.0%` on `sl3rb`) | **`1.01–2.08`** |
+| **Synthetic `test60` (15 passes)** | `3.66` | `3.61 px` | `50.2%` | `0.60` |
+
+* **SNN heatmap probe (`snn_mot_best.pt`):** The detector is **not blind**—on `archenar` and `canopus`, raw sigmoid probability at the true GT cell reaches `p90 = 0.513–0.655` (`max = 0.748–0.786`), but `99.9th`-percentile background clutter reaches `0.615–0.694`, preventing clean separation at any single threshold.
+* **Background-transplant ablation (`v1` & `v2`):** Updating `sim/gen_bg_transplant.py` to match the measured PSF (`sigma = 3.2–5.0 px`), polarity asymmetry (`30–92% ON`), and Gamma-Poisson burstiness (`v2`) still overfit after Epoch 1 (`val_loss = 2.31 -> 7.44`) on 2 donor backgrounds and scored `0/6` on the 4 real windows (`1/2` @ `5.26 px` on `ISS_2_td` at `pt=0.30`).
+
+> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`0/6` for SNNs; `0/7`, `0/7`, `1/7` for `30/60/200 fps` proxies).
+
+#### Tuning Provenance & Reproducibility
+- **Validation split & criterion:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`), maximizing `F1@40`. Grid sizes: SNN (`pt ∈ {0.35, 0.45, 0.55}`, `mm ∈ {20, 30}`, `mh ∈ {10, 15}` — 12 configs); each frame proxy (`pix_thr ∈ {1, 2}`, `min_cluster ∈ {3, 6}`, `min_hits ∈ {4, 6}` — 8 configs per frame rate).
+- **Reproducibility:** See `./reproduce.sh` for end-to-end dataset generation (`val30` seed `101`, `test60` seed `202`, `bg_transplant` seed `777`), training, bootstrap evaluation, and LODR budget scripts.
 
 ## Real-Sky Trajectory Comparison (`SL-16RB`)
 
@@ -151,9 +165,9 @@ Rebuilt against the **Phipps et al. (2012)** architecture at `800 km` LEO (`31.0
 
 ### 1. Coarse Acquisition & Handoff Analysis (`benchmark_mot_v2_test60`, `31.0 µrad/px`)
 
-* **Coarse FOV (Phipps 2012):** `3 km` @ `1000 km` (`±1,500 µrad`).
-* **Fine Handoff Circle (Phipps 2012):** `100 m` @ `1000 km` (`±50 µrad`).
-* **Variant A:** Uncompensated latency lower bound. **Variant B:** Kalman motion prediction (`90%` latency lag removed). `P_capture = Recall × P(offset < window)`.
+- **Coarse FOV (Phipps 2012):** `3 km` @ `1000 km` (`±1,500 µrad`).
+- **Fine Handoff Circle (Phipps 2012):** `100 m` @ `1000 km` (`±50 µrad`).
+- **Variant A:** Uncompensated latency lower bound. **Variant B:** Kalman motion prediction (`90%` latency lag removed). `P_capture = Recall × P(offset < window)`.
 
 | Tracker (`test60`) | R@40 | Off (A) | Off (B) | `P_cap` 3 km (A) | `P_cap` 100 m (A) | `P_cap` 100 m (B) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -162,7 +176,7 @@ Rebuilt against the **Phipps et al. (2012)** architecture at `800 km` LEO (`31.0
 | `60 fps v2` (`16.7 ms`) | 54.0% | 256.6 µrad | 204.6 µrad | 54.0% | 1.8% | 3.2% |
 | `30 fps v2` (`33.3 ms`) | 29.1% | 328.7 µrad | **112.6 µrad** | 29.1% | 0.0% | **5.2%** |
 
-> **Key finding:** Against the `3 km` (`±1,500 µrad`) coarse FOV, `P_in = 100%` for all trackers so `P_capture = Recall` (`SNN v2` leads at **59.8%**). Against the `100 m` (`±50 µrad`) fine-handoff circle, `~6.3 px` (`~194 µrad`) RMSE misses for **all** trackers even with Kalman prediction—closing the `100 m` handoff directly requires `<= 7.5 µrad/px` optics or an intermediate tracking stage.
+> **Key finding:** Against the `3 km` (`±1,500 µrad`) coarse FOV, `P_in = 100%` for all trackers so `P_capture = Recall` (`SNN v2` leads at **59.8%**). Against the `100 m` (`±50 µrad`) fine-handoff circle, `~6.27 px` (`~194 µrad`) RMSE misses for **all** trackers even with Kalman prediction—closing the `100 m` handoff directly requires `<= 7.5 µrad/px` optics or an intermediate tracking stage. (Note: `30 fps` Variant B's `112.6 µrad` / `5.2%` reflects its `29.1%` easy-target survivor bias.)
 
 ### 2. Reference 13 m AO Coupling (`w = 0.155 µrad`, `1000` pulses/pass)
 
@@ -174,5 +188,15 @@ Hohmann `800 -> 200 km` requires `164.6 m/s` (Phipps 2012 notes `~100–150 m/s`
 | `75` (illustrative) | `119.2 m/s` | `168.7 m/s` |
 | `150` | `238.5 m/s` | `337.5 m/s` |
 | `320` | `508.8 m/s` | `720.0 m/s` |
+
+#### Fine-Pointing Error vs. Delivered `Δv` (`C_m = 75 µN·s/J`, `w = 0.155 µrad`, Gaussian beam)
+
+| Fine-Pointing Error `θ` (`µrad`) | Coupling Factor `exp(-2(θ/w)²)` | `Δv` (`Φ_0 = 53 kJ/m²`) | `Δv` (`Φ_0 = 75 kJ/m²`) |
+| :---: | :---: | :---: | :---: |
+| `0.00` (on-axis) | `1.000` | `119.2 m/s` | `168.7 m/s` |
+| `0.05` | `0.812` | `96.8 m/s` | `137.0 m/s` |
+| `0.10` | `0.435` | `51.8 m/s` | `73.4 m/s` |
+| `0.155` (`1w`) | `0.135` | `16.1 m/s` | `22.8 m/s` |
+| `0.25` | `0.0055` | `0.7 m/s` | `0.9 m/s` |
 
 ![LODR Design Curve](results/lodr_design_curve.png)

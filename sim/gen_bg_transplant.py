@@ -15,11 +15,11 @@ def load_donors():
     with h5py.File(EBSSA_H5, "r") as f:
         for name in DONORS:
             td = f[name]["TD"]
-            t = td["ts"][:].astype(np.float64) * 1e-6
+            t = td["ts"][:].ravel().astype(np.float64) * 1e-6
             t -= t.min()
-            x = np.clip(td["x"][:].astype(np.float32), 0, W - 1)
-            y = np.clip(td["y"][:].astype(np.float32), 0, H - 1)
-            p = (td["p"][:].astype(np.int8) > 0).astype(np.int8)
+            x = np.clip(td["x"][:].ravel().astype(np.float32), 0, W - 1)
+            y = np.clip(td["y"][:].ravel().astype(np.float32), 0, H - 1)
+            p = (td["p"][:].ravel().astype(np.int8) > 0).astype(np.int8)
             pool.append((name, t, x, y, p, float(t.max())))
     return pool
 
@@ -28,27 +28,39 @@ def inject_targets(rng, t_bg, x_bg, y_bg, p_bg, n_targets):
     t_list, x_list, y_list, p_list = [t_bg], [x_bg], [y_bg], [p_bg]
     gt_rows = []
     ts_gt = np.arange(0.0, DUR_S + 1e-9, DT_GT)
+    n_bins = int(round(DUR_S / DT_GT))
 
     for tid in range(n_targets):
-        # Log-uniform low-SNR density matching benchmark_mot_v2 (0.75-8.0 ev / 5ms bin)
-        ev_per_bin = float(np.exp(rng.uniform(np.log(0.75), np.log(8.0))))
-        n_ev = max(20, int(round(ev_per_bin * (DUR_S / DT_GT))))
+        # Match measured real ATIS target statistics:
+        # fainter rates (0.5-3.5 ev/5ms), wider PSF (sigma 3.2-5.0 px),
+        # polarity asymmetry (30-92% ON), and super-Poisson burstiness (Gamma-Poisson)
+        ev_per_bin = float(np.exp(rng.uniform(np.log(0.50), np.log(3.50))))
+        psf_sigma = float(rng.uniform(3.2, 5.0))
+        p_on = float(rng.uniform(0.30, 0.92))
+        burst_k = float(rng.uniform(0.4, 1.2))
 
-        speed = float(rng.uniform(15.0, 85.0))
+        speed = float(rng.uniform(10.0, 75.0))
         angle = float(rng.uniform(0.0, 2.0 * np.pi))
         vx, vy = speed * np.cos(angle), speed * np.sin(angle)
 
-        # Keep trajectory inside sensor bounds
         x0 = float(rng.uniform(max(12.0, 12.0 - vx * DUR_S), min(W - 12.0, W - 12.0 - vx * DUR_S)))
         y0 = float(rng.uniform(max(12.0, 12.0 - vy * DUR_S), min(H - 12.0, H - 12.0 - vy * DUR_S)))
 
         for tg in ts_gt:
             gt_rows.append([f"{tg:.4f}", tid, f"{x0 + vx * tg:.2f}", f"{y0 + vy * tg:.2f}"])
 
-        te = np.sort(rng.uniform(0.0, DUR_S, size=n_ev))
-        xe = np.clip(x0 + vx * te + rng.normal(0.0, 1.2, size=n_ev), 0.0, W - 1.0).astype(np.float32)
-        ye = np.clip(y0 + vy * te + rng.normal(0.0, 1.2, size=n_ev), 0.0, H - 1.0).astype(np.float32)
-        pe = rng.integers(0, 2, size=n_ev, dtype=np.int8)
+        # Gamma-Poisson bursty arrival counts per 5 ms bin
+        rates = rng.gamma(shape=burst_k, scale=ev_per_bin / burst_k, size=n_bins)
+        counts = rng.poisson(rates)
+        bin_idx = np.repeat(np.arange(n_bins), counts)
+        if len(bin_idx) < 10:
+            bin_idx = rng.integers(0, n_bins, size=10)
+
+        te = np.sort((bin_idx + rng.uniform(0.0, 1.0, size=len(bin_idx))) * DT_GT)
+        n_ev = len(te)
+        xe = np.clip(x0 + vx * te + rng.normal(0.0, psf_sigma, size=n_ev), 0.0, W - 1.0).astype(np.float32)
+        ye = np.clip(y0 + vy * te + rng.normal(0.0, psf_sigma, size=n_ev), 0.0, H - 1.0).astype(np.float32)
+        pe = (rng.uniform(0.0, 1.0, size=n_ev) < p_on).astype(np.int8)
 
         t_list.append(te); x_list.append(xe); y_list.append(ye); p_list.append(pe)
 
