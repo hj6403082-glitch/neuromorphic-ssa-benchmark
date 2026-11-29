@@ -1,5 +1,13 @@
 # Neuromorphic SSA Benchmark: Spiking Conv-LIF & Hybrid RSO Tracking
 
+## Findings and Limitations
+
+* **Synthetic benchmark (`v2` & `v3`):** On both the original `v2` (`test60`) and realistic-statistics `v3` (`v3_test60`) synthetic benchmarks, **SNN v2 + Sliding `1.0 s` Track-Before-Detect (TBD)** outperforms `SNN v2 + KF` and `v3`-retuned `30/60/200 fps` frame proxies with non-overlapping 95% confidence intervals (`F1@40 = 76.7` on `v2`; `57.4` vs. `38.9–41.4` on `v3`), without retraining the SNN on `v3`.
+* **Real-sky ATIS transfer (blind test, 5 recordings, 17 targets):** The main real-sky gain comes from **TBD clutter suppression**, not the SNN alone—`Raw Events + TBD` already reaches `5/17` at `<=2` FP, and `SNN v2 + TBD` adds a directional margin of `+1` to `+2` targets in the `6–10` FP range (`7/17` at `<=6` FP, `8/17` at `<=10` FP, tying `30 fps` at `<=10` FP). With only 5 recordings (`17` targets), the 1–2 target margin is directional rather than established, and recording-level bootstrap intervals are indicative only.
+* **Calibration & negative results:** Frame-by-frame `SNN v2 + KF` has fragile real-sky threshold calibration (`ISS_2_td` drops from `2/2` to `0/2` at `pt=0.45` because peak probabilities sit in `[0.35, 0.45]`). Multi-donor leave-one-recording-out background-transplant fine-tuning (`BG-Tx LORO`) suppressed real-sky clutter but over-suppressed faint targets (`0/17` on the blind set).
+* **LODR handoff budget:** Sliding `1.0 s` TBD trades `5.5 ms` streaming latency for clutter suppression during acquisition, handing off `(x(T), v)` over `dt_handoff = 0.15 s`. Meeting the `100 m` gate at `800 km` requires `0.3°` fine-tracking optics (`79.3–82.1 m`), which is a **plate-scale scaling assumption** (assuming `~6 px` centroiding error carries over without re-simulating angular speed in `px/s`, PSF, or per-pixel SNR).
+
+
 An end-to-end event-based Space Situational Awareness (SSA) benchmark and tracking framework comparing a classical **Constant-Velocity Kalman Filter** against a lightweight **Spiking Convolutional LIF Tracker (`snnTorch`)** and an **Uncertainty-Gated Hybrid SNN+Kalman** architecture across calibrated synthetic regimes, **zero-shot real-sky EBSSA telescope data**, and **multi-object (`ISS_2_td`) tracking**.
 
 ---
@@ -97,12 +105,14 @@ All parameters were frozen prior to evaluation, and `4.0 s` windows were selecte
 | **`SNN v2 + TBD` (`val30`-locked `z=10.0`)** | `5/17` | 29.4% [13.3–53.1 / 15.4–50.0] | **2** | **71.4% [35.9–91.8 / 37.5–100.0]** | 5.93 px |
 | **`SNN v2 + TBD` (`dev`-FROC `z=8.5`)** | `7/17` | 41.2% [21.6–64.0 / 27.3–57.1] | 6 | 53.8% [29.1–76.8 / 42.9–70.0] | 9.78 px |
 | `Raw Events + TBD` (`z=10.0`) | `6/17` | 35.3% [17.3–58.7 / 20.0–53.3] | 7 | 46.2% [23.2–70.9 / 18.8–87.5] | 10.62 px |
+| `Raw Events + TBD` (`z=8.5`) | `6/17` | 35.3% [17.3–58.7 / —] | 9 | 40.0% [19.8–64.3 / —] | 10.62 px |
+| `BG-Tx LORO + TBD` (`z=10.0 / 8.5`, negative result) | `0/17` | 0.0% [0.0–18.4 / —] | 2 | 0.0% [0.0–65.8 / —] | — |
 | `SNN v2 + KF` (`v3`-tuned `0.55, 15`) | `3/17` | 17.6% [6.2–41.0 / 0.0–37.5] | 10 | 23.1% [8.2–50.3 / 0.0–66.7] | 9.48 px |
 | `30 fps` proxy (`v3`-tuned `t=1,c=3,h=4`) | `12/17` | 70.6% [46.9–86.7 / 42.9–87.5] | 45 | 21.1% [12.5–33.3 / 17.1–25.6] | **4.97 px** |
-| `60 fps` proxy (`v3`-tuned `t=1,c=1,h=4`) | `17/17` | 100.0% [81.6–100.0 / 100.0–100.0] | 5532 | 0.3% [0.2–0.5 / 0.2–0.4] | 8.29 px |
-| `200 fps` proxy (`v3`-tuned `t=1,c=1,h=2`) | `16/17` | 94.1% [73.0–99.0 / 85.0–100.0] | 6359 | 0.3% [0.2–0.4 / 0.2–0.3] | 7.40 px |
+| `60 fps` proxy (`v3`-tuned `t=1,c=1,h=4`, **flooding**) | `17/17` | 100.0% (degenerate) | 5532 | 0.3% [0.2–0.5 / 0.2–0.4] | 8.29 px |
+| `200 fps` proxy (`v3`-tuned `t=1,c=1,h=2`, **flooding**) | `16/17` | 94.1% (degenerate) | 6359 | 0.3% [0.2–0.4 / 0.2–0.3] | 7.40 px |
 
-**Matched-FP Recall on the 5 Blind Recordings (`results/real_sky_blind_froc.png`):** Comparing Pareto envelopes across all trackers at matched false-positive budgets shows `SNN v2 + TBD` matches or leads every baseline at `<=2`, `<=6`, and `<=10` FP:
+**Post-Hoc Threshold-Free FROC (`results/real_sky_blind_froc.png`):** Each method's best operating point per FP budget was selected **post hoc** on the 5 blind recordings (so this is a threshold-free comparison, not a frozen-protocol result; sweep grids: 12 `z` values in `[6.0, 14.0]` for TBD, 6 `pt` values in `[0.25, 0.75]` for `SNN v2 + KF`, and 6–8 `(t, c, h)` configs for each frame proxy). Because `c=1` causes `60/200 fps` to flood real data, use this FROC for fair comparison. The main gain comes from TBD (`Raw Events + TBD` reaches `5/17` at `<=2` FP); `SNN v2 + TBD` adds a directional `+1` to `+2` target margin at `6–10` FP (tying `30 fps` at `<=10` FP and `Raw Events + TBD` at `<=2` FP):
 
 | Tracker (Pareto Envelope, 5 Blind Recordings) | Recall @ `<= 2` FP | Recall @ `<= 6` FP | Recall @ `<= 10` FP |
 | :--- | :---: | :---: | :---: |
