@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: "S"
     given-names: "Krishiykeishav"
-    email: "krishiyswim23@gmail.com"
+    affiliation: "Vellore Institute of Technology (VIT), Vellore"
 repository-code: "https://github.com/hj6403082-glitch/neuromorphic-ssa-benchmark"
 version: "1.0.0"
 date-released: "2026-11-29"

@@ -2,15 +2,13 @@
 
 ## Findings and Limitations
 
-* **Synthetic benchmark (`v2` & `v3`):** On both the original `v2` (`test60`) and realistic-statistics `v3` (`v3_test60`) synthetic benchmarks, **SNN v2 + Sliding `1.0 s` Track-Before-Detect (TBD)** outperforms `SNN v2 + KF` and `v3`-retuned `30/60/200 fps` frame proxies with non-overlapping 95% confidence intervals (`F1@40 = 76.7` on `v2`; `57.4` vs. `38.9–41.4` on `v3`), without retraining the SNN on `v3`.
+* **Synthetic benchmark (`v2` & `v3`):** On `v2` (`test60`), **SNN v2 + Sliding `1.0 s` Track-Before-Detect (TBD)** outperforms `SNN v2 + KF` (`76.7 [72.8, 80.7]` vs. `63.5 [57.5, 68.9]`) and all frame proxies with non-overlapping 95% CIs. On realistic-statistics `v3` (`v3_test60`), `SNN v2 + TBD` (`57.4 [51.9, 62.9]`) beats the `v3`-retuned `30/60/200 fps` proxies (`38.9–41.4`) with non-overlapping 95% CIs without retraining on `v3`, while its 95% CI overlaps with `v3`-retuned `SNN v2 + KF` (`52.7 [48.4, 57.4]`).
 * **Real-sky ATIS transfer (blind test, 5 recordings, 17 targets):** The main real-sky gain comes from **TBD clutter suppression**, not the SNN alone—`Raw Events + TBD` already reaches `5/17` at `<=2` FP, and `SNN v2 + TBD` adds a directional margin of `+1` to `+2` targets in the `6–10` FP range (`7/17` at `<=6` FP, `8/17` at `<=10` FP, tying `30 fps` at `<=10` FP). With only 5 recordings (`17` targets), the 1–2 target margin is directional rather than established, and recording-level bootstrap intervals are indicative only.
 * **Calibration & negative results:** Frame-by-frame `SNN v2 + KF` has fragile real-sky threshold calibration (`ISS_2_td` drops from `2/2` to `0/2` at `pt=0.45` because peak probabilities sit in `[0.35, 0.45]`). Multi-donor leave-one-recording-out background-transplant fine-tuning (`BG-Tx LORO`) suppressed real-sky clutter but over-suppressed faint targets (`0/17` on the blind set).
 * **LODR handoff budget:** Sliding `1.0 s` TBD trades `5.5 ms` streaming latency for clutter suppression during acquisition, handing off `(x(T), v)` over `dt_handoff = 0.15 s`. Meeting the `100 m` gate at `800 km` requires `0.3°` fine-tracking optics (`79.3–82.1 m`), which is a **plate-scale scaling assumption** (assuming `~6 px` centroiding error carries over without re-simulating angular speed in `px/s`, PSF, or per-pixel SNR).
+* **Future work:** Hardware deployment and energy measurement on BrainChip Akida (not yet performed), live event-camera optical validation, and evaluation on a larger labeled real-sky dataset.
 
-
-An end-to-end event-based Space Situational Awareness (SSA) benchmark and tracking framework comparing a classical **Constant-Velocity Kalman Filter** against a lightweight **Spiking Convolutional LIF Tracker (`snnTorch`)** and an **Uncertainty-Gated Hybrid SNN+Kalman** architecture across calibrated synthetic regimes, **zero-shot real-sky EBSSA telescope data**, and **multi-object (`ISS_2_td`) tracking**.
-
----
+A reproducible benchmark for event-based Space Situational Awareness (SSA) comparing Spiking Neural Networks (SNNs), Sliding `1.0 s` Track-Before-Detect (TBD) clutter suppression, and frame-based proxies across synthetic (`v2`, `v3`) and real-sky ATIS recordings (EBSSA), paired with a velocity-aided Laser Orbital Debris Removal (LODR) handoff error budget.
 
 ## Architecture Overview
 
