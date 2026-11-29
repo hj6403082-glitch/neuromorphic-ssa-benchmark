@@ -41,8 +41,8 @@ Evaluated **on the synthetic v2 benchmark** (`benchmark_mot_v2_test60`: **60 uns
 
 | Tracker (val30-locked) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE | Common-Subset RMSE (`n=44`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`SNN v2 + Sliding 1.0 s TBD` (`z=10.0`)** | **68.8%** | **86.7%** | **76.7** | **0.33** | **12** | 5.75 px | — |
-| `SNN v2` + KF (`pt=0.45, mm=30, mh=15`, 3×3 sub-cell) | 59.8% [52.4, 66.8] | 67.7% [60.3, 75.3] | 63.5 [57.5, 68.9] | 0.90 | 46 | 5.92 px | 5.57 px |
+| **`SNN v2 + Sliding 1.0 s TBD` (`z=10.0`)** | **68.8% [63.6, 74.1]** | **86.7% [81.9, 91.9]** | **76.7 [72.8, 80.7]** | **0.33** | **12** | 5.75 px | — |
+| `SNN v2` + KF (`pt=0.45, mm=30, mh=15`, 3×3 sub-cell) | 59.8% [52.4, 66.8] | 67.7% [60.3, 75.3] | 63.5 [57.5, 68.9] | 0.90 | 46 | 5.92 px | **5.42 px** |
 | `30 fps proxy` (`t=2, c=6, h=4`) | 29.1% [22.5, 34.7] | 60.4% [53.2, 68.3] | 39.3 [32.7, 44.7] | **0.60** | **40** | **3.49 px** | 3.37 px |
 | `60 fps proxy` (`t=1, c=6, h=6`) | 54.0% [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 168 | 6.58 px | **3.15 px** |
 | `200 fps proxy` (`t=1, c=3, h=6`) | 33.9% [25.4, 42.0] | 17.4% [14.9, 20.3] | 23.0 [19.5, 26.5] | 5.07 | 348 | 6.69 px | 3.60 px |
@@ -88,6 +88,24 @@ Integrating the SNN's spatiotemporal probability volume over sliding `1.0 s` win
 | `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 10.0` | `1/7` (`14.3%`) | **`1`** | **`100.0%`** | `canopus 69.0s` (`6.27 px`); zero false positives |
 | `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 8.0` | `2/7` (`28.6%`) | `5` | `40.0%` | Cuts clutter >2× vs. `SNN v2`, but lowers recall (`2/7` vs. `5/7`) |
 
+#### Frozen Blind Real-Sky Test (`eval/eval_real_sky_blind.py`, 5 Untouched ATIS Recordings, `N=17` Targets)
+
+Because the 4 development ATIS windows were inspected while designing the sliding `1.0 s` two-tier TBD (`2/7` at `66.7%` precision is the locked `z=10.0` dev headline; see `results/real_sky_froc.png` for the full FROC sweep where `SNN v2 + TBD` sits strictly above `Raw Events + TBD` across `2–11 FP`), we froze all parameters and ran **once** on 5 untouched multi-object ATIS recordings (`archenar_leos_1152`, `archenar_leos_11_33`, `canopus_leos_1320`, `canopus_streaks_1558`, `refslew_2106`), selecting `4.0 s` windows strictly from `Obj` timestamps:
+
+| Method (Frozen, 5 Untouched ATIS Recordings) | Matched (`R@40`) | Recall | Total FP | Precision | Mean RMSE |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`SNN v2 + TBD` (`val30`-locked `z=10.0`)** | `5/17` | 29.4% | **2** | **71.4%** | **5.93 px** |
+| **`SNN v2 + TBD` (`dev`-FROC `z=8.5`)** | `7/17` | 41.2% | 6 | 53.8% | 9.78 px |
+| `Raw Events + TBD` (`z=10.0`) | `6/17` | 35.3% | 7 | 46.2% | 10.62 px |
+| `Raw Events + TBD` (`z=8.5`) | `6/17` | 35.3% | 9 | 40.0% | 10.62 px |
+| `BG-Tx LORO + TBD` (`z=10.0 / 8.5`) | `0/17` | 0.0% | 2 | 0.0% | — |
+| `30 fps` proxy (`v3`-tuned `t=1,c=3,h=4`) | `12/17` | 70.6% | 45 | 21.1% | 4.97 px |
+| `200 fps` proxy (`v2`-locked `t=1,c=3,h=6`) | `2/17` | 11.8% | 1 | 66.7% | 3.44 px |
+
+> **Note on `ISS_2_td (91.5s)` regression:** Locking `eval_real_sky.py` to the `val30`-tuned sigmoid threshold (`pt=0.45`, `hp=30 Hz`) suppressed `ISS_2_td (91.5s)` from `2/2` to `0/2` (`0` preds) because its peak sigmoid probabilities sit in `[0.35, 0.45]` (`pt=0.35` recovers `1/2` with `1` pred).
+>
+> **Updated LODR Handoff Budget (`analysis/lodr_error_budget.py`):** Sliding `1.0 s` TBD trades `5.5 ms` streaming latency for clutter suppression during acquisition, handing off state `(x(T), v)` extrapolated over `dt_handoff = 0.15 s`. At `800 km` slant range (`<= 100 m` gate), wide-field `1.5°` acquisition optics fail (`396–411 m`), `0.4°` optics are borderline (`106–110 m`), and **`0.3°` fine-tracking optics pass (`79.3 m` on `test60`, `82.1 m` on blind ATIS)**.
+
 #### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 
 Measuring events within `10 px` of labeled GT trajectories explains why both synthetic-only and background-transplant models fail on real ATIS holdouts:
@@ -106,12 +124,15 @@ Measuring events within `10 px` of labeled GT trajectories explains why both syn
 
 Built from the measured real-sky ATIS statistics (`0.3–2.5 ev/5 ms`, `sigma = 3–5 px`, ON-polarity asymmetry, Gamma-Poisson bursts, static star clutter; `v2` left unchanged). Evaluated zero-shot with `val30`-locked configs:
 
-| Tracker (`val30`-locked) | R@40 | P@40 | F1@40 | FP/pass | IDSW | Mean RMSE |
+| Tracker (`v2`-locked vs. `v3_val30`-retuned) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`SNN v2 + Sliding 1.0 s TBD` (`z=10.0`)** | 52.7% | **63.0%** | **57.4** | **0.95** | **28** | **6.40 px** |
-| `SNN v2 + Sliding 1.0 s TBD` (`z=8.0`) | 55.4% | 61.1% | 58.1 | 1.08 | 42 | 7.19 px |
-| `SNN v2` + KF (`pt=0.45`, 3×3 sub-cell) | **71.2%** | 35.6% | 47.5 | 3.95 | 109 | 7.78 px |
-| `30 / 60 / 200 fps` frame proxies | 0.0% | 0.0% | 0.0 | 0.00 | 0 | — |
+| **`SNN v2 + TBD` (`v2`-locked `z=10.0`)** | 52.7% [47.6, 57.8] | 63.0% [55.8, 70.0] | **57.4 [51.9, 62.9]** | 0.95 | 28 | 6.40 px |
+| **`SNN v2 + TBD` (`v3`-tuned `z=12.0`)** | 46.7% [41.2, 52.3] | **69.4% [61.8, 77.3]** | 55.8 [50.3, 61.4] | **0.63** | **18** | 6.24 px |
+| `SNN v2 + KF` (`v3`-tuned `pt=0.55, mh=15`) | **58.2% [51.4, 64.8]** | 48.2% [43.5, 53.7] | 52.7 [48.4, 57.4] | 1.92 | 83 | 8.02 px |
+| `200 fps` proxy (`v3`-tuned `t=1,c=1,h=2`) | 34.8% [27.6, 41.5] | 51.2% [41.7, 62.0] | 41.4 [34.8, 47.0] | 1.02 | 61 | **6.04 px** |
+| `30 fps` proxy (`v3`-tuned `t=1,c=3,h=4`) | 45.7% [38.5, 52.9] | 35.7% [30.1, 42.4] | 40.1 [34.8, 45.7] | 2.52 | 123 | 11.35 px |
+| `60 fps` proxy (`v3`-tuned `t=1,c=1,h=4`) | 48.9% [42.3, 55.7] | 32.3% [27.8, 37.4] | 38.9 [34.5, 43.3] | 3.15 | 227 | 9.37 px |
+| `30 / 60 / 200 fps` proxies (`v2`-locked, zero-shot) | 0.0% | 0.0% | 0.0 | 0.00 | 0 | — |
 
 #### Tuning Provenance & Reproducibility
 - **Validation split & criterion:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`), maximizing `F1@40`. Grid sizes: SNN (`pt ∈ {0.35, 0.45, 0.55}`, `mm ∈ {20, 30}`, `mh ∈ {10, 15}` — 12 configs); each frame proxy (`pix_thr ∈ {1, 2}`, `min_cluster ∈ {3, 6}`, `min_hits ∈ {4, 6}` — 8 configs per frame rate).
