@@ -17,7 +17,7 @@ An end-to-end event-based Space Situational Awareness (SSA) benchmark and tracki
 
 ## Benchmark Results
 
-### 1. Synthetic `benchmark_v2` (Unseen Test Split — 9 Passes)
+### 1. [v1 Legacy — Single-Target] Synthetic `benchmark_v2` (Unseen Test Split — 9 Passes)
 Evaluated across three calibrated regimes (`easy_staring`, `medium_clutter`, `hard_ebssa`) with 30 train / 9 val / 9 test passes:
 
 | Regime | Kalman Baseline | SNN v2 (`β=0.85`) | Hybrid v2 (SNN+KF) | SNN v3 (`β=0.95` + HM) | Hybrid v3 (SNN+KF) |
@@ -26,7 +26,7 @@ Evaluated across three calibrated regimes (`easy_staring`, `medium_clutter`, `ha
 | **`medium_clutter`** | 2.40 px | 2.08 px *(12.9% spk)* | **2.02 px** | 4.73 px *(14.0% spk)* | 4.95 px |
 | **`hard_ebssa`** | **5.89 px** | 42.22 px *(16.5% spk)* | 32.21 px | 21.32 px *(14.4% spk)* | 21.25 px |
 
-### 2. Zero-Shot Real-Sky EBSSA Transfer (3 Single-Target DAVIS Passes)
+### 2. [v1 Legacy — Single-Target] Zero-Shot Real-Sky EBSSA Transfer (3 DAVIS Passes)
 Models trained **exclusively on synthetic data** evaluated zero-shot on real telescope recordings from `labelled_ebssa.h5` (2.0 s windows):
 
 | Real-Sky Recording | Kalman Baseline | SNN v2 (Zero-Shot) | Hybrid v2 (SNN+KF) | SNN v3 (Zero-Shot) |
@@ -35,7 +35,7 @@ Models trained **exclusively on synthetic data** evaluated zero-shot on real tel
 | **`cosmos_1848_davis_td`** | 216.92 px *(1.2% upd)* | 35.20 px *(32.82 med)* | 35.20 px | **30.22 px** |
 | **`SL14RB_leap_1933_davis_td`** | 170.36 px *(1.4% upd)* | **106.26 px** *(105.06 med)* | **106.26 px** | 106.78 px |
 
-### 3. Phase 4: Multi-Object Tracking (`sigmoid` + Focal Loss)
+### 3. [v2 Benchmark] Phase 4: Multi-Object Tracking (`sigmoid` + Focal Loss)
 
 Evaluated **on the synthetic v2 benchmark** (`benchmark_mot_v2_test60`: **60 unseen synthetic passes, 189 targets**, `1000`-resample bootstrap 95% CIs). All trackers were tuned on an independent 30-pass validation split (`benchmark_mot_v2_val30`, `89` targets) by maximizing `F1@40` and locked before test evaluation, with per-radius Hungarian gating (`cost > r` masked prior to `linear_sum_assignment`).
 
@@ -60,19 +60,19 @@ Evaluated **on the synthetic v2 benchmark** (`benchmark_mot_v2_test60`: **60 uns
 
 ![Recall vs SNR](results/recall_vs_snr.png)
 
-#### Real-Sky ATIS Evaluation (`304×240`, SNN vs. Frame Proxies on 4 Holdout/New Windows + `ISS_2_td`)
+#### Real-Sky ATIS Evaluation (`304×240`, Unified `eval/eval_real_sky.py`, `min_gt_pts=5`)
 
-Using the `val30`-locked configurations across all trackers (`hot_pixel_hz=30.0` for SNNs):
+All five trackers are evaluated with `val30`-locked configs and the exact same ground-truth filter (`min_gt_pts=5`, `hot_pixel_hz=30.0` for SNNs):
 
-| Recording / Window | Role | `SNN v2` (Synth) | `BG-Transplant v1 / v2` | `30 fps` | `60 fps` | `200 fps` |
+| Recording / Window | Role | `SNN v2` (`pt=0.45`) | `BG-Tx v2` (`pt=0.45`) | `30 fps` | `60 fps` | `200 fps` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `archenar_leos_1149_atis_td` (`59.0–63.0 s`) | New window | `0/1` (`1` trk) | `0/1` (`0` trk) | `0/2` | `0/2` | **`1/2`** (`5.9 px`) |
-| `canopus_leos_11_26_atis_td` (`29.5–32.5 s`) | Holdout | `0/2` (`2` trk) | `0/2` (`0` trk) | `0/2` | `0/2` | `0/2` |
-| `canopus_leos_11_26_atis_td` (`69.0–73.0 s`) | Holdout | `0/2` (`3` trk) | `0/2` (`0` trk) | `0/2` | `0/2` | `0/2` |
-| `sl3rb_00877_1940_atis_td` (`40.0–44.0 s`) | Holdout | `0/1` (`1` trk) | `0/1` (`0` trk) | `0/1` | `0/1` | `0/1` |
-| **4-Window Total** | **Real sky** | **`0/6`** | **`0/6`** | **`0/7`** | **`0/7`** | **`1/7`** |
-| `ISS_2_td` (`91.5–94.0 s`) | Calibrated ref | **`2/2`** (`7.36 px`) | `0/2` (`1/2` @ `5.26 px` if `pt=0.30` in v2) | `0/2` | `0/2` | `0/2` |
-| `ISS_2_td` (`78.0–80.0 s`) | Fainter ref | `0/2` (`0` trk) | `0/2` (`0` trk) | `0/1` | `0/1` | `0/1` |
+| `archenar_leos_1149_atis_td` (`59.0–63.0 s`) | New window | `1/2` (`10` pred, `12.72 px`) | `0/2` (`0` pred) | `0/2` | `0/2` | **`1/2`** (`1` pred, `5.92 px`) |
+| `canopus_leos_11_26_atis_td` (`29.5–32.5 s`) | Holdout | `0/2` (`8` pred) | `0/2` (`0` pred) | `0/2` | `0/2` | `0/2` |
+| `canopus_leos_11_26_atis_td` (`69.0–73.0 s`) | Holdout | `1/2` (`3` pred, `22.09 px`) | `0/2` (`0` pred) | `0/2` | `0/2` | `0/2` |
+| `sl3rb_00877_1940_atis_td` (`40.0–44.0 s`) | Holdout | `0/1` (`0` pred) | `0/1` (`0` pred) | `0/1` | `0/1` | `0/1` |
+| **4-Window Total** | **Real sky** | **`2/7`** (`21` pred — clutter-heavy) | **`0/7`** (`0` pred) | **`0/7`** | **`0/7`** | **`1/7`** (`1` pred) |
+| `ISS_2_td` (`91.5–94.0 s`) | Calibrated ref | `0/2` (`0` pred) | `0/2` (`0` pred) | `0/2` | `0/2` | `0/2` |
+| `ISS_2_td` (`78.0–80.0 s`) | Fainter ref | `0/1` (`0` pred) | `0/1` (`0` pred) | `0/1` | `0/1` | `0/1` |
 
 #### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 
@@ -86,11 +86,11 @@ Measuring events within `10 px` of labeled GT trajectories explains why both syn
 * **SNN heatmap probe (`snn_mot_best.pt`):** The detector is **not blind**—on `archenar` and `canopus`, raw sigmoid probability at the true GT cell reaches `p90 = 0.513–0.655` (`max = 0.748–0.786`), but `99.9th`-percentile background clutter reaches `0.615–0.694`, preventing clean separation at any single threshold.
 * **Background-transplant ablation (`v1` & `v2`):** Updating `sim/gen_bg_transplant.py` to match the measured PSF (`sigma = 3.2–5.0 px`), polarity asymmetry (`30–92% ON`), and Gamma-Poisson burstiness (`v2`) still overfit after Epoch 1 (`val_loss = 2.31 -> 7.44`) on 2 donor backgrounds and scored `0/6` on the 4 real windows (`1/2` @ `5.26 px` on `ISS_2_td` at `pt=0.30`).
 
-> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`0/6` for SNNs; `0/7`, `0/7`, `1/7` for `30/60/200 fps` proxies).
+> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`SNN v2` matches `2/7` only at the cost of `21` clutter tracks; `BG-Tx v2`, `30 fps`, and `60 fps` score `0/7`; `200 fps` scores `1/7`).
 
 #### Tuning Provenance & Reproducibility
 - **Validation split & criterion:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`), maximizing `F1@40`. Grid sizes: SNN (`pt ∈ {0.35, 0.45, 0.55}`, `mm ∈ {20, 30}`, `mh ∈ {10, 15}` — 12 configs); each frame proxy (`pix_thr ∈ {1, 2}`, `min_cluster ∈ {3, 6}`, `min_hits ∈ {4, 6}` — 8 configs per frame rate).
-- **Reproducibility:** See `./reproduce.sh` for end-to-end dataset generation (`val30` seed `101`, `test60` seed `202`, `bg_transplant` seed `777`), training, bootstrap evaluation, and LODR budget scripts.
+- **Reproducibility:** See `./reproduce.sh` for clean-clone synthetic generation (`sim/gen_mot_dataset.py`), training into `checkpoints/reproduced/`, bootstrap evaluation, and LODR budget scripts. For real-sky scripts, place the Western Sydney University EBSSA dataset at `data/ebssa/labelled_ebssa.h5`.
 
 ## Real-Sky Trajectory Comparison (`SL-16RB`)
 
