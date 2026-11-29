@@ -24,6 +24,7 @@ if [ -f "data/ebssa/labelled_ebssa.h5" ]; then
     --init_ckpt checkpoints/snn_mot_best.pt \
     --out_ckpt checkpoints/reproduced/snn_mot_bg_transplant_v2.pt --epochs 20 --lr 5e-4 --beta 0.85
   python eval/eval_real_sky.py
+  python eval/eval_tbd_real_sky.py
 else
   echo "[SKIP] data/ebssa/labelled_ebssa.h5 not found."
   echo "       Download the Western Sydney University EBSSA dataset and place labelled_ebssa.h5 at data/ebssa/labelled_ebssa.h5 to run real-sky evaluation."

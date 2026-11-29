@@ -108,10 +108,21 @@ def extract_heatmap_peaks(
     order = np.argsort(-vals)[:max_peaks]
 
     dets = []
+    r = 1  # 3x3 sub-cell weighted centroid around the peak
     for idx in order:
-        gx, gy = float(xs[idx]), float(ys[idx])
-        sx = (gx / max(1, w - 1)) * x_max
-        sy = (gy / max(1, h - 1)) * y_max
+        ix, iy = int(xs[idx]), int(ys[idx])
+        y0, y1 = max(0, iy - r), min(h, iy + r + 1)
+        x0, x1 = max(0, ix - r), min(w, ix + r + 1)
+        patch = probs_2d[y0:y1, x0:x1]
+        w_sum = float(patch.sum())
+        if w_sum > 1e-8:
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            gx = float((patch * xx).sum() / w_sum)
+            gy = float((patch * yy).sum() / w_sum)
+        else:
+            gx, gy = float(ix), float(iy)
+        sx = ((gx + 0.5) / w) * x_max
+        sy = ((gy + 0.5) / h) * y_max
         dets.append((sx, sy, float(vals[idx])))
     return dets
 

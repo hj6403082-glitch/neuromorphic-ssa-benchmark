@@ -41,7 +41,8 @@ Evaluated **on the synthetic v2 benchmark** (`benchmark_mot_v2_test60`: **60 uns
 
 | Tracker (val30-locked) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE | Common-Subset RMSE (`n=44`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`SNN v2` (`pt=0.45, mm=30, mh=15`)** | **59.8% [52.4, 66.8]** | **67.7% [60.3, 75.3]** | **63.5 [57.5, 68.9]** | 0.90 | 50 | 6.27 px | 5.57 px |
+| **`SNN v2 + Sliding 1.0 s TBD` (`z=10.0`)** | **68.8%** | **86.7%** | **76.7** | **0.33** | **12** | 5.75 px | — |
+| `SNN v2` + KF (`pt=0.45, mm=30, mh=15`, 3×3 sub-cell) | 59.8% [52.4, 66.8] | 67.7% [60.3, 75.3] | 63.5 [57.5, 68.9] | 0.90 | 46 | 5.92 px | 5.57 px |
 | `30 fps proxy` (`t=2, c=6, h=4`) | 29.1% [22.5, 34.7] | 60.4% [53.2, 68.3] | 39.3 [32.7, 44.7] | **0.60** | **40** | **3.49 px** | 3.37 px |
 | `60 fps proxy` (`t=1, c=6, h=6`) | 54.0% [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 168 | 6.58 px | **3.15 px** |
 | `200 fps proxy` (`t=1, c=3, h=6`) | 33.9% [25.4, 42.0] | 17.4% [14.9, 20.3] | 23.0 [19.5, 26.5] | 5.07 | 348 | 6.69 px | 3.60 px |
@@ -74,6 +75,17 @@ All five trackers are evaluated with `val30`-locked configs and the exact same g
 | `ISS_2_td` (`91.5–94.0 s`) | Calibrated ref | `0/2` (`0` pred) | `0/2` (`0` pred) | `0/2` | `0/2` | `0/2` |
 | `ISS_2_td` (`78.0–80.0 s`) | Fainter ref | `0/1` (`0` pred) | `0/1` (`0` pred) | `0/1` | `0/1` | `0/1` |
 
+#### Track-Before-Detect (TBD) on Real Sky & Raw-Event Ablation (`eval/eval_tbd_real_sky.py`)
+
+Integrating the SNN's spatiotemporal probability volume over sliding `1.0 s` windows (stride `0.5 s`) across a two-tier velocity grid (slow `0–12 px/s` for tracked targets + fast `16–220 px/s` for crossing targets) pulls real ATIS targets out of single-frame background clutter. Comparing against the exact same TBD applied to raw event counts confirms the SNN provides genuine spatiotemporal filtering:
+
+| Method (4 Real ATIS Holdout/New Windows, `min_gt_pts=5`) | Threshold | Matched (`R@40`) | Total Preds | Precision | Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`SNN v2` + Sliding 1.0 s TBD** (`val30`-locked) | `z = 10.0` | `2/7` (`28.6%`) | **`3`** | **`66.7%`** | `canopus 29.5s` (`4.68 px`), `sl3rb` (`10.62 px`) |
+| `Raw Event Counts` + Sliding 1.0 s TBD | `z = 10.0` | `3/7` (`42.9%`) | `13` | `23.1%` | Misses `sl3rb`; 4.3× more preds |
+| **`SNN v2` + Sliding 1.0 s TBD** (sensitivity point) | `z = 8.0` | **`5/7` (`71.4%`)** | `12` | **`41.7%`** | Hits all 4 windows (`2/2`, `1/2`, `1/2`, `1/1`) |
+| `Raw Event Counts` + Sliding 1.0 s TBD | `z = 8.0` | `3/7` (`42.9%`) | `16` | `18.8%` | Misses `sl3rb` and 2nd `archenar` target |
+
 #### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 
 Measuring events within `10 px` of labeled GT trajectories explains why both synthetic-only and background-transplant models fail on real ATIS holdouts:
@@ -86,7 +98,7 @@ Measuring events within `10 px` of labeled GT trajectories explains why both syn
 * **SNN heatmap probe (`snn_mot_best.pt`):** The detector is **not blind**—on `archenar` and `canopus`, raw sigmoid probability at the true GT cell reaches `p90 = 0.513–0.655` (`max = 0.748–0.786`), but `99.9th`-percentile background clutter reaches `0.615–0.694`, preventing clean separation at any single threshold.
 * **Background-transplant ablation (`v1` & `v2`):** Updating `sim/gen_bg_transplant.py` to match the measured PSF (`sigma = 3.2–5.0 px`), polarity asymmetry (`30–92% ON`), and Gamma-Poisson burstiness (`v2`) still overfit after Epoch 1 (`val_loss = 2.31 -> 7.44`) on 2 donor backgrounds and scored `0/6` on the 4 real windows (`1/2` @ `5.26 px` on `ISS_2_td` at `pt=0.30`).
 
-> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`SNN v2` matches `2/7` only at the cost of `21` clutter tracks; `BG-Tx v2`, `30 fps`, and `60 fps` score `0/7`; `200 fps` scores `1/7`).
+> **Real-sky transfer status:** Frame-by-frame MOT transfer remains weak (`SNN v2` + KF: `2/7` with `21` clutter tracks; `30/60/200 fps`: `0/7`, `0/7`, `1/7`), but **sliding `1.0 s` two-tier TBD** on the SNN probability volume reaches **`2/7` at `66.7%` precision** (`z=10.0`, `val30`-locked) and **`5/7` at `41.7%` precision** (`z=8.0`), outperforming raw-event TBD (`3/7` at `18.8%` precision).
 
 #### Tuning Provenance & Reproducibility
 - **Validation split & criterion:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`), maximizing `F1@40`. Grid sizes: SNN (`pt ∈ {0.35, 0.45, 0.55}`, `mm ∈ {20, 30}`, `mh ∈ {10, 15}` — 12 configs); each frame proxy (`pix_thr ∈ {1, 2}`, `min_cluster ∈ {3, 6}`, `min_hits ∈ {4, 6}` — 8 configs per frame rate).
