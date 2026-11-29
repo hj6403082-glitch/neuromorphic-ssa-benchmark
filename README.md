@@ -85,6 +85,8 @@ Integrating the SNN's spatiotemporal probability volume over sliding `1.0 s` win
 | `Raw Event Counts` + Sliding 1.0 s TBD | `z = 10.0` | `3/7` (`42.9%`) | `13` | `23.1%` | Misses `sl3rb`; 4.3× more preds |
 | **`SNN v2` + Sliding 1.0 s TBD** (sensitivity point) | `z = 8.0` | **`5/7` (`71.4%`)** | `12` | **`41.7%`** | Hits all 4 windows (`2/2`, `1/2`, `1/2`, `1/1`) |
 | `Raw Event Counts` + Sliding 1.0 s TBD | `z = 8.0` | `3/7` (`42.9%`) | `16` | `18.8%` | Misses `sl3rb` and 2nd `archenar` target |
+| `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 10.0` | `1/7` (`14.3%`) | **`1`** | **`100.0%`** | `canopus 69.0s` (`6.27 px`); zero false positives |
+| `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 8.0` | `2/7` (`28.6%`) | `5` | `40.0%` | Cuts clutter >2× vs. `SNN v2`, but lowers recall (`2/7` vs. `5/7`) |
 
 #### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 

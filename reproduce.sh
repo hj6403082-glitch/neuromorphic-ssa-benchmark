@@ -27,6 +27,11 @@ if [ -f "data/ebssa/labelled_ebssa.h5" ]; then
     --manifest data/benchmark_mot_bg_transplant/manifest.csv \
     --init_ckpt checkpoints/snn_mot_best.pt \
     --out_ckpt checkpoints/reproduced/snn_mot_bg_transplant_v2.pt --epochs 20 --lr 5e-4 --beta 0.85
+  python sim/gen_bg_transplant_loro.py
+  python models/train_snn_mot.py \
+    --manifest data/benchmark_mot_bg_tx_loro/manifest.csv \
+    --init_ckpt checkpoints/snn_mot_best.pt \
+    --out_ckpt checkpoints/reproduced/snn_mot_bg_tx_loro.pt --epochs 15 --lr 1e-4 --beta 0.85
   python eval/eval_real_sky.py
   python eval/eval_tbd_real_sky.py
 else
