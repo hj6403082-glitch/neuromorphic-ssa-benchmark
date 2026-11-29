@@ -62,9 +62,10 @@ def eval_pass_metrics(pred_tracks, gt_tracks, radii=(5.0, 10.0, 40.0)):
             gy = np.interp(pt["t"][mask], gt["t"], gt["y"])
             cost[i, j] = float(np.sqrt(np.mean((pt["x"][mask] - gx) ** 2 + (pt["y"][mask] - gy) ** 2)))
 
-    row_ind, col_ind = linear_sum_assignment(cost) if (n_gt and n_pred) else ([], [])
     out = {"n_gt": n_gt, "n_pred": n_pred, "radii": {}}
     for r in radii:
+        gated = np.where(cost < r, cost, 1e6)
+        row_ind, col_ind = linear_sum_assignment(gated) if (n_gt and n_pred) else ([], [])
         matched_rmses = [cost[i, j] for i, j in zip(row_ind, col_ind) if cost[i, j] < r]
         tp = len(matched_rmses)
         out["radii"][r] = {
@@ -95,7 +96,7 @@ def eval_pass_metrics(pred_tracks, gt_tracks, radii=(5.0, 10.0, 40.0)):
         for i, (_, gx, gy) in enumerate(act_g):
             for j, (_, px, py) in enumerate(act_p):
                 dmat[i, j] = np.hypot(gx - px, gy - py)
-        ri, ci = linear_sum_assignment(dmat)
+        ri, ci = linear_sum_assignment(np.where(dmat < r_idsw, dmat, 1e6))
         for i, j in zip(ri, ci):
             if dmat[i, j] < r_idsw:
                 gid, pid = act_g[i][0], act_p[j][0]

@@ -68,6 +68,7 @@ def main():
     p.add_argument("--lr", type=float, default=2e-3)
     p.add_argument("--beta", type=float, default=0.85)
     p.add_argument("--out_ckpt", default="checkpoints/snn_mot_best.pt")
+    p.add_argument("--init_ckpt", default="")
     args = p.parse_args()
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -83,6 +84,10 @@ def main():
     print(f"Loaded {len(train_data)} train / {len(val_data)} val MOT passes on {dev}.")
 
     model = SpikingConvLIFTracker(2, 32, args.beta, ORIG_W, ORIG_H, GRID_W, GRID_H).to(dev)
+    if args.init_ckpt:
+        ckpt = torch.load(args.init_ckpt, map_location=next(model.parameters()).device, weights_only=True)
+        model.load_state_dict(ckpt['model_state_dict'] if 'model_state_dict' in ckpt else ckpt)
+        print(f'Loaded init_ckpt: {args.init_ckpt}')
     nn.init.constant_(model.head.bias, -2.5)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)

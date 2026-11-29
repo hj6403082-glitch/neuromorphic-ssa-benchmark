@@ -58,6 +58,8 @@ def match_targets_in_pass(preds, gt_tracks, radius_px=40.0):
             py = np.asarray(ptr["y"], dtype=np.float64)[ov]
             rmse = float(np.sqrt(np.mean((px - gx) ** 2 + (py - gy) ** 2)))
             cost[gi, pi] = rmse
+    cost[cost > radius_px] = 1e6
+    cost[cost > radius_px] = 1e6
     ri, ci = linear_sum_assignment(cost)
     for r, c in zip(ri, ci):
         if cost[r, c] <= radius_px:
@@ -113,14 +115,14 @@ def main():
         densities.append({gid: target_ev_per_bin(data, tr) for gid, tr in data["gt_tracks"].items()})
 
     trackers = [
-        ("SNN v2 (0.50, mm=20, mh=10)", "#00d4ff", "o",
-         lambda d: run_mot_snn_kf(model, d, dev, gate_px=35.0, max_missed=20, min_hits_to_report=10, mode="sigmoid", prob_thresh=0.50)),
-        ("30 fps proxy (t=2,c=4,h=6)", "#ef4444", "X",
-         lambda d: run_frame_proxy(d, fps=30, pix_thr=2, min_cluster=4, min_hits=6)),
+        ("SNN v2 (0.45, mm=30, mh=15)", "#00d4ff", "o",
+         lambda d: run_mot_snn_kf(model, d, dev, gate_px=35.0, max_missed=30, min_hits_to_report=15, mode="sigmoid", prob_thresh=0.45)),
+        ("30 fps proxy (t=2,c=6,h=4)", "#ef4444", "X",
+         lambda d: run_frame_proxy(d, fps=30, pix_thr=2, min_cluster=6, min_hits=4)),
         ("60 fps proxy (t=1,c=6,h=6)", "#fb7185", "D",
          lambda d: run_frame_proxy(d, fps=60, pix_thr=1, min_cluster=6, min_hits=6)),
-        ("200 fps proxy (t=2,c=2,h=2)", "#f59e0b", "^",
-         lambda d: run_frame_proxy(d, fps=200, pix_thr=2, min_cluster=2, min_hits=2)),
+        ("200 fps proxy (t=1,c=3,h=6)", "#f59e0b", "^",
+         lambda d: run_frame_proxy(d, fps=200, pix_thr=1, min_cluster=3, min_hits=6)),
     ]
 
     rng = np.random.default_rng(42)

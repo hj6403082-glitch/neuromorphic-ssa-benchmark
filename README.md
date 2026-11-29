@@ -37,38 +37,46 @@ Models trained **exclusively on synthetic data** evaluated zero-shot on real tel
 
 ### 3. Phase 4: Multi-Object Tracking (`sigmoid` + Focal Loss)
 
-**Benchmark Versioning:** `benchmark_mot_v1` (archived high-SNR, `3–8` ev/bin) is superseded by **`benchmark_mot_v2`** (low-SNR calibrated, log-uniform `0.75–8.0` ev/bin matching `ISS_2_td`). All trackers are validation-tuned on the 6-pass `v2` `val` split and evaluated locked on **`benchmark_mot_v2_test60`** (60 fresh test passes, `189` targets, 1,000-resample bootstrap 95% CIs; `analysis/eval_v2_bootstrap.py`).
+Evaluated on `benchmark_mot_v2_test60` (**60 unseen synthetic passes, 189 targets**, `1000`-resample bootstrap 95% CIs). All trackers were tuned on an independent 30-pass validation split (`benchmark_mot_v2_val30`, `89` targets) and locked before test evaluation, with per-radius Hungarian gating (`cost >= r` masked prior to `linear_sum_assignment`).
 
-| Tracker (Val-Locked Config) | Test R@40 [95% CI] | Test P@40 [95% CI] | Test F1@40 [95% CI] | FP/pass | IDSW | Test RMSE |
+| Tracker (val30-locked) | R@40 [95% CI] | P@40 [95% CI] | F1@40 [95% CI] | FP/pass | IDSW | Mean RMSE |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **SNN v2 (`0.50`, `mm=20, mh=10`)** | 52.4% [44.3, 59.3] | **51.0%** [45.9, 56.9] | **51.7** [46.6, 56.5] | 1.58 | 104 | **6.50 px** |
-| **30 fps proxy (`t=2,c=4,h=6`)** | 42.3% [35.3, 49.2] | 36.2% [30.8, 42.1] | 39.0 [33.3, 44.5] | 2.35 | 72 | 6.57 px |
-| **60 fps proxy (`t=1,c=6,h=6`)** | **54.0%** [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 165 | 6.68 px |
-| **200 fps proxy (`t=2,c=2,h=2`)** | 20.6% [14.8, 27.4] | 47.0% [38.1, 58.1] | 28.7 [22.0, 34.8] | **0.73** | **43** | 7.12 px |
+| **`SNN v2` (`pt=0.45, mm=30, mh=15`)** | **59.8% [52.4, 66.8]** | **67.7% [60.3, 75.3]** | **63.5 [57.5, 68.9]** | 0.90 | 50 | 6.27 px |
+| `30 fps proxy` (`t=2, c=6, h=4`) | 29.1% [22.5, 34.7] | 60.4% [53.2, 68.3] | 39.3 [32.7, 44.7] | **0.60** | **40** | **3.49 px** |
+| `60 fps proxy` (`t=1, c=6, h=6`) | 54.0% [47.1, 60.6] | 24.8% [21.1, 29.0] | 33.9 [29.5, 38.6] | 5.17 | 168 | 6.58 px |
+| `200 fps proxy` (`t=1, c=3, h=6`) | 33.9% [25.4, 42.0] | 17.4% [14.9, 20.3] | 23.0 [19.5, 26.5] | 5.07 | 348 | 6.69 px |
 
 #### Recall vs. Target Event Density (`benchmark_mot_v2_test60`, `N=189` targets, 95% Bootstrap CI)
 
-| Density Bin (ev / 5 ms) | `n` | SNN v2 (`0.50`) | 30 fps proxy | 60 fps proxy | 200 fps proxy |
+| Density Bin (`ev / 5 ms`) | `n` | `SNN v2` | `30 fps proxy` | `60 fps proxy` | `200 fps proxy` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`[0.75, 1.50)`** | 33 | 12.1% [3.0, 24.2] | 9.1% [0.0, 18.2] | 12.1% [3.0, 24.2] | 9.1% [0.0, 18.2] |
-| **`[1.50, 3.00)` (`ISS_2_td` band)** | 63 | **42.9%** [31.7, 55.6] | 14.3% [6.3, 23.8] | 25.4% [15.9, 36.5] | 7.9% [1.6, 15.9] |
-| **`[3.00, 4.50)`** | 44 | 61.4% [47.7, 75.0] | 45.5% [31.8, 61.4] | **75.0%** [61.4, 86.4] | 6.8% [0.0, 13.6] |
-| **`[4.50, 6.00)`** | 20 | 80.0% [60.0, 95.0] | 95.0% [85.0, 100.0] | **100.0%** [100.0, 100.0] | 20.0% [5.0, 40.0] |
-| **`[6.00, 9.50)`** | 29 | 86.2% [72.4, 96.6] | **100.0%** [100.0, 100.0] | **100.0%** [100.0, 100.0] | 82.8% [65.5, 96.6] |
+| `[0.75, 1.50)` | 33 | 12.1% [3.0, 24.2] | 0.0% [0.0, 0.0] | 12.1% [3.0, 24.2] | 6.1% [0.0, 15.2] |
+| **`[1.50, 3.00)`** (`ISS_2_td` band) | **63** | **54.0% [41.3, 66.7]** | 3.2% [0.0, 7.9] | 25.4% [15.9, 36.5] | 12.7% [4.8, 22.2] |
+| `[3.00, 4.50)` | 44 | 63.6% [50.0, 77.3] | 15.9% [6.8, 27.3] | 75.0% [61.4, 86.4] | 25.0% [13.6, 38.6] |
+| `[4.50, 6.00)` | 20 | 95.0% [85.0, 100.0] | 85.0% [70.0, 100.0] | 100.0% [100.0, 100.0] | 70.0% [50.0, 90.0] |
+| `[6.00, 9.50)` | 29 | 96.6% [89.7, 100.0] | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] |
 
-![Recall vs. Target Event Density](results/recall_vs_snr.png)
+![Recall vs SNR](results/recall_vs_snr.png)
 
-#### Real-Sky ATIS Evaluation (`304×240`, Calibrated vs. Frozen Holdout)
-* **Calibrated on `ISS_2_td` (`91.50 s` crossing, `2.5 s`, `112,945` events):** Because the synthetic low-SNR range (`0.75–8.0` ev/bin) and `30 Hz` hot-pixel filter were chosen while inspecting `ISS_2_td`, this result is reported as **calibrated on `ISS_2_td`** (not zero-shot). Clutter drops from `11` to `4` tracks and both active targets are matched (`2/2`), with **partial temporal coverage**: `Obj 2` (`4.11 px` RMSE, `14.4%` overlap) and `Obj 10` (`12.99 px` RMSE, `3.3%` overlap; mean `8.55 px`).
-* **Fainter `ISS_2_td` window (`78.00 s`, `2.0 s`, `56,190` events):** `0/2` matched (`0` clutter tracks).
-* **Untouched Frozen Holdout (`archenar_leos_1149_atis_td`, `0.00–10.00 s`, `634,178` events):** With all settings frozen, `0/1` matched (`5` tracks; closest `T01` at `44.14 px` RMSE, `2.1%` overlap) under ~6.8× denser ATIS background clutter than `ISS_2_td`.
+#### Real-Sky ATIS Evaluation (`304×240`, Calibrated vs. 4 Untouched Holdout Windows)
+
+To test synthetic-to-real transfer, we evaluated `snn_mot_best.pt` (synthetic-only) and `snn_mot_bg_transplant.pt` (fine-tuned on synthetic targets injected into real zero-object ATIS background streams `SL14RB_leap_1933_atis_td` and `SL8RB_1921_atis_td`) across **4 untouched EBSSA ATIS holdout windows (`6` targets)** plus `ISS_2_td`, using the `val30`-locked settings (`pt=0.45, mm=30, mh=15, hot_pixel_hz=30.0`):
+
+| Recording / Window | Role | `snn_mot_best.pt` (Synthetic) | `snn_mot_bg_transplant.pt` (Real ATIS BG) |
+| :--- | :--- | :---: | :---: |
+| `archenar_leos_1149_atis_td` (`59.0–63.0 s`) | Untouched holdout | `0/1` (`1` track) | `0/1` (`0` tracks) |
+| `canopus_leos_11_26_atis_td` (`29.5–32.5 s`) | Untouched holdout | `0/2` (`2` tracks) | `0/2` (`0` tracks) |
+| `canopus_leos_11_26_atis_td` (`69.0–73.0 s`) | Untouched holdout | `0/2` (`3` tracks) | `0/2` (`0` tracks) |
+| `sl3rb_00877_1940_atis_td` (`40.0–44.0 s`) | Untouched holdout | `0/1` (`0` tracks) | `0/1` (`0` tracks) |
+| **Untouched Holdout Total (4 windows)** | **Zero-shot real sky** | **`0/6`** | **`0/6`** |
+| `ISS_2_td` (`91.5–94.0 s`) | Calibrated reference | **`2/2`** (`7.36 px` RMSE, `8` tracks) | `0/2` (`0` tracks; `1/2` @ `35.57 px`, `15` tracks if `pt=0.20`) |
+| `ISS_2_td` (`78.0–80.0 s`) | Fainter reference | `0/2` (`0` tracks) | `0/2` (`0` tracks) |
+
+> **Real-sky transfer status:** Zero-shot real-sky MOT transfer is **not yet demonstrated** (`0/6` on untouched ATIS holdouts). Background-transplant fine-tuning suppressed false-positive clutter but did not bridge the optical PSF and burst-structure gap between synthetic blobs and real orbital targets.
 
 #### Tuning Provenance Log
-| Parameter / Component | Tuned / Calibrated On | Locked For |
-| :--- | :--- | :--- |
-| Frame proxy `(pix_thr, min_cluster, min_hits)` | `benchmark_mot_v2` `val` (6 passes) | `benchmark_mot_v2_test60` (60 passes) |
-| SNN `prob_thresh=0.50`, `max_missed=20`, `min_hits=10` | `benchmark_mot_v2` `val` (6 passes) | `benchmark_mot_v2_test60` + `archenar_leos_1149_atis_td` |
-| Synthetic density (`0.75–8.0` ev/bin) & `hot_pixel_hz=30.0` | `ISS_2_td` diagnostic inspection | `benchmark_mot_v2_test60` + `archenar_leos_1149_atis_td` |
+* **Validation split:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`, disjoint from training and `benchmark_mot_v2_test60`).
+* **Evaluation fix:** Added per-radius Hungarian cost gating (`cost >= r -> 1e6`) in `eval/eval_mot_synth.py` and `analysis/eval_v2_bootstrap.py`, eliminating false bright-target misses where unclipped global assignment dropped valid `6–7 px` tracks.
 
 ## Real-Sky Trajectory Comparison (`SL-16RB`)
 
@@ -138,32 +146,33 @@ neuromorphic-ssa-benchmark/
 ~~~
 
 ## Laser Orbital Debris Removal (LODR) Error Budget
-**System Role (Coarse Acquisition → Fine AO Handoff):** At `31.0 µrad/px` (`6.4"/px`), the SNN's spatial RMSE alone (`6.50 px` = `201.5 µrad`) is three orders of magnitude wider than a diffraction-limited adaptive-optics (AO) laser beam (`w_θ = 0.155 µrad`). Accordingly, the SNN operates strictly as a **coarse acquisition stage** whose handoff offset must land inside a **`±250 µrad` fine-steering mirror (FSM) capture window** [Assumed] so a second-stage fine-AO loop can close.
 
-### 1. Coarse Acquisition & FSM Handoff Offset (`benchmark_mot_v2_test60`, `31.0 µrad/px`)
-All trackers are val-tuned on `benchmark_mot_v2` `val` and locked on `benchmark_mot_v2_test60` (`60` passes, `189` targets). Latencies are lower bounds (bin/frame period + compute, excluding camera/host I/O):
+Rebuilt against the **Phipps et al. (2012)** architecture at `800 km` LEO (`31.0 µrad/px`, passive twilight/dawn acquisition mode).
 
-| Regime | Rate (mrad/s) | SNN v2 test60 (5.5 ms) | 200 fps test60 (5.0 ms) | 60 fps test60 (16.7 ms) | 30 fps test60 (33.3 ms) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **ISS (533 km slant)** | 13.86 | **215.4 µrad** *(in ±250)* | 231.3 µrad *(20.6% R)* | 310.2 µrad *(miss)* | 503.4 µrad *(miss)* |
-| **LEO 450 km** | 16.99 | **222.1 µrad** *(in ±250)* | 236.5 µrad *(20.6% R)* | 351.2 µrad *(miss)* | 601.2 µrad *(miss)* |
-| **LEO 800 km** | 9.32 | **207.9 µrad** *(in ±250)* | 225.6 µrad *(20.6% R)* | 259.0 µrad *(miss)* | 371.2 µrad *(miss)* |
-| **LEO 1000 km** | 7.35 | **205.5 µrad** *(in ±250)* | 223.8 µrad *(20.6% R)* | 240.8 µrad *(in ±250)* | 318.5 µrad *(miss)* |
+### 1. Coarse Acquisition & Handoff Analysis (`benchmark_mot_v2_test60`, `31.0 µrad/px`)
 
-*`SNN v2 (test60)` stays inside the `±250 µrad` FSM capture window across all four orbital regimes while maintaining `52.4%` recall and `51.0%` precision (`F1 = 51.7`). `60 fps` and `30 fps` exceed `±250 µrad` at `450–800 km`, while `200 fps` drops to `20.6%` recall.*
+* **Coarse FOV (Phipps 2012):** `3 km` @ `1000 km` (`±1,500 µrad`).
+* **Fine Handoff Circle (Phipps 2012):** `100 m` @ `1000 km` (`±50 µrad`).
+* **Variant A:** Uncompensated latency lower bound. **Variant B:** Kalman motion prediction (`90%` latency lag removed). `P_capture = Recall × P(offset < window)`.
 
-### 2. Reference AO Fine-Pointing Coupling (`w_θ = 0.155 µrad`, `Φ_0 = 53.0 kJ/m²`)
-Following **Phipps et al. (2012, arXiv:1110.3835)** (`13 m` AO mirror → `0.155 m` 1/e² spot radius at `1000 km`, `w_θ = 0.155 µrad`, `E_p = 7.3 kJ`, `Φ_0 = Φ_opt = 53.0 kJ/m²` for `5 ns` pulse on Al, `C_m = 75 µN·s/J`, `η_c = 0.30`, `µ = 10 kg/m²`, `1000` pulses/pass, `Φ_th = 15.0 kJ/m²` [Assumed]):
+| Tracker (`test60`) | R@40 | Off (A) | Off (B) | `P_cap` 3 km (A) | `P_cap` 100 m (A) | `P_cap` 100 m (B) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`SNN v2` (`5.5 ms`)** | **59.8%** | **201.0 µrad** | 194.4 µrad | **59.8%** | **3.6%** | 3.8% |
+| `200 fps v2` (`5.0 ms`) | 33.9% | 212.6 µrad | 207.4 µrad | 33.9% | 1.9% | 1.9% |
+| `60 fps v2` (`16.7 ms`) | 54.0% | 256.6 µrad | 204.6 µrad | 54.0% | 1.8% | 3.2% |
+| `30 fps v2` (`33.3 ms`) | 29.1% | 328.7 µrad | **112.6 µrad** | 29.1% | 0.0% | **5.2%** |
 
-* **Orbital Δv Sanity Check:** Lowering an `800 km` circular orbit to a `200 km` perigee requires **`164.6 m/s`** (exact Hohmann transfer). On-axis at `Φ_0 = 53.0 kJ/m²`, `1000` pulses deliver **`119.2 m/s` per pass** (~`1.4` passes to deorbit).
-* **Fine-Loop Latency Tolerance:** Holding `0.10 µrad` at `800 km` (`9.32 µrad/ms`) permits only **`~10.7 µs`** of uncompensated latency—requiring orbital-dynamics prediction inside the fine-AO loop.
+> **Key finding:** Against the `3 km` (`±1,500 µrad`) coarse FOV, `P_in = 100%` for all trackers so `P_capture = Recall` (`SNN v2` leads at **59.8%**). Against the `100 m` (`±50 µrad`) fine-handoff circle, `~6.3 px` (`~194 µrad`) RMSE misses for **all** trackers even with Kalman prediction—closing the `100 m` handoff directly requires `<= 7.5 µrad/px` optics or an intermediate tracking stage.
 
-| Fine-AO Pointing Error | Delivered Fluence `Φ` | Expected `Δv` / 1000-Pulse Pass |
+### 2. Reference 13 m AO Coupling (`w = 0.155 µrad`, `1000` pulses/pass)
+
+Hohmann `800 -> 200 km` requires `164.6 m/s` (Phipps 2012 notes `~100–150 m/s` for single-pass re-entry).
+
+| Coupling `C_m` (`µN·s/J`) | `Φ_0 = 53 kJ/m²` (Text / Fig. 5, on-axis) | `Φ_0 = 75 kJ/m²` (Table 1, on-axis) |
 | :---: | :---: | :---: |
-| **`0.00 µrad`** | `53.0 kJ/m²` | **`119.2 m/s`** |
-| **`0.05 µrad`** | `43.0 kJ/m²` | `96.8 m/s` |
-| **`0.09 µrad`** | `27.0 kJ/m²` | `60.8 m/s` |
-| **`0.12 µrad`** | `16.0 kJ/m²` | `36.0 m/s` |
-| **`0.15 µrad`** | `8.1 kJ/m²` *(< Φ_th)* | `0.0 m/s` |
+| `50` | `79.5 m/s` | `112.5 m/s` |
+| `75` (illustrative) | `119.2 m/s` | `168.7 m/s` |
+| `150` | `238.5 m/s` | `337.5 m/s` |
+| `320` | `508.8 m/s` | `720.0 m/s` |
 
-![LODR Pointing & Coupling Design Curve](results/lodr_design_curve.png)
+![LODR Design Curve](results/lodr_design_curve.png)
