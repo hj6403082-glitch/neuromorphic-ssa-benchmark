@@ -100,6 +100,17 @@ Measuring events within `10 px` of labeled GT trajectories explains why both syn
 
 > **Real-sky transfer status:** Frame-by-frame MOT transfer remains weak (`SNN v2` + KF: `2/7` with `21` clutter tracks; `30/60/200 fps`: `0/7`, `0/7`, `1/7`), but **sliding `1.0 s` two-tier TBD** on the SNN probability volume reaches **`2/7` at `66.7%` precision** (`z=10.0`, `val30`-locked) and **`5/7` at `41.7%` precision** (`z=8.0`), outperforming raw-event TBD (`3/7` at `18.8%` precision).
 
+#### [v3 Benchmark] Realistic-Statistics Stress Test (`benchmark_mot_v3_test60`, `N=184` targets)
+
+Built from the measured real-sky ATIS statistics (`0.3–2.5 ev/5 ms`, `sigma = 3–5 px`, ON-polarity asymmetry, Gamma-Poisson bursts, static star clutter; `v2` left unchanged). Evaluated zero-shot with `val30`-locked configs:
+
+| Tracker (`val30`-locked) | R@40 | P@40 | F1@40 | FP/pass | IDSW | Mean RMSE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`SNN v2 + Sliding 1.0 s TBD` (`z=10.0`)** | 52.7% | **63.0%** | **57.4** | **0.95** | **28** | **6.40 px** |
+| `SNN v2 + Sliding 1.0 s TBD` (`z=8.0`) | 55.4% | 61.1% | 58.1 | 1.08 | 42 | 7.19 px |
+| `SNN v2` + KF (`pt=0.45`, 3×3 sub-cell) | **71.2%** | 35.6% | 47.5 | 3.95 | 109 | 7.78 px |
+| `30 / 60 / 200 fps` frame proxies | 0.0% | 0.0% | 0.0 | 0.00 | 0 | — |
+
 #### Tuning Provenance & Reproducibility
 - **Validation split & criterion:** `benchmark_mot_v2_val30` (`30` passes, `89` targets, seed `101`), maximizing `F1@40`. Grid sizes: SNN (`pt ∈ {0.35, 0.45, 0.55}`, `mm ∈ {20, 30}`, `mh ∈ {10, 15}` — 12 configs); each frame proxy (`pix_thr ∈ {1, 2}`, `min_cluster ∈ {3, 6}`, `min_hits ∈ {4, 6}` — 8 configs per frame rate).
 - **Reproducibility:** See `./reproduce.sh` for clean-clone synthetic generation (`sim/gen_mot_dataset.py`), training into `checkpoints/reproduced/`, bootstrap evaluation, and LODR budget scripts. For real-sky scripts, place the Western Sydney University EBSSA dataset at `data/ebssa/labelled_ebssa.h5`.

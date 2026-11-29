@@ -16,6 +16,10 @@ python models/train_snn_mot.py \
 python analysis/eval_v2_bootstrap.py
 python analysis/lodr_error_budget.py
 
+# 3b. Generate & evaluate v3 realistic-statistics benchmark (keeps v2 untouched)
+python sim/gen_mot_dataset_v3.py --out_root data/benchmark_mot_v3_test60 --num_test 60 --seed 303
+python analysis/eval_v3_benchmark.py
+
 # 4. Real-sky EBSSA ATIS evaluation & background-transplant ablation (requires EBSSA H5)
 if [ -f "data/ebssa/labelled_ebssa.h5" ]; then
   python sim/gen_bg_transplant.py
