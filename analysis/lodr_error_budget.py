@@ -39,7 +39,7 @@ def main():
     print_budget("SNN v2 + TBD (test60, 1.0s win, slow)",0.4, 5.75, 1.5, dt_h)
     print_budget("SNN v2 + TBD (blind ATIS, 1.0s win)",  0.4, 5.93, 4.0, dt_h)
 
-    print("\n--- Fine-tracking handoff optics (FOV = 0.3 deg, ~13.8 m/px) ---")
+    print("\n--- Fine-tracking handoff optics (FOV = 0.3 deg, ~13.8 m/px) [SCALING ASSUMPTION: assumes ~6 px error carries over; angular speed in px/s, PSF, and per-pixel SNR are not re-simulated at 0.3 deg] ---")
     print_budget("SNN v2 + TBD (test60, 1.0s win, slow)",0.3, 5.75, 1.5, dt_h)
     print_budget("SNN v2 + TBD (blind ATIS, 1.0s win)",  0.3, 5.93, 4.0, dt_h)
 

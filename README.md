@@ -88,23 +88,36 @@ Integrating the SNN's spatiotemporal probability volume over sliding `1.0 s` win
 | `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 10.0` | `1/7` (`14.3%`) | **`1`** | **`100.0%`** | `canopus 69.0s` (`6.27 px`); zero false positives |
 | `BG-Tx LORO` + Sliding 1.0 s TBD (8-donor mixed, `lr=1e-4`) | `z = 8.0` | `2/7` (`28.6%`) | `5` | `40.0%` | Cuts clutter >2× vs. `SNN v2`, but lowers recall (`2/7` vs. `5/7`) |
 
-#### Frozen Blind Real-Sky Test (`eval/eval_real_sky_blind.py`, 5 Untouched ATIS Recordings, `N=17` Targets)
+#### Frozen Blind Real-Sky Test & Matched-FP FROC (`eval/eval_real_sky_blind.py`, 5 Untouched ATIS Recordings, `N=17` Targets)
 
-Because the 4 development ATIS windows were inspected while designing the sliding `1.0 s` two-tier TBD (`2/7` at `66.7%` precision is the locked `z=10.0` dev headline; see `results/real_sky_froc.png` for the full FROC sweep where `SNN v2 + TBD` sits strictly above `Raw Events + TBD` across `2–11 FP`), we froze all parameters and ran **once** on 5 untouched multi-object ATIS recordings (`archenar_leos_1152`, `archenar_leos_11_33`, `canopus_leos_1320`, `canopus_streaks_1558`, `refslew_2106`), selecting `4.0 s` windows strictly from `Obj` timestamps:
+All parameters were frozen prior to evaluation, and `4.0 s` windows were selected deterministically from `Obj` timestamps alone (`archenar_leos_1152`, `archenar_leos_11_33`, `canopus_leos_1320`, `canopus_streaks_1558`, `refslew_2106`). All frame proxies and `SNN v2 + KF` use consistent `v3_val30`-tuned configs (fixing the `v2`-locked `0/7` tuning artifact); intervals report `[95% Wilson / 95% recording-level bootstrap]`:
 
-| Method (Frozen, 5 Untouched ATIS Recordings) | Matched (`R@40`) | Recall | Total FP | Precision | Mean RMSE |
+| Method (Frozen, Consistent `v3`-tuned) | Matched (`R@40`) | Recall [Wilson / Boot] | Total FP | Precision [Wilson / Boot] | Mean RMSE |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`SNN v2 + TBD` (`val30`-locked `z=10.0`)** | `5/17` | 29.4% | **2** | **71.4%** | **5.93 px** |
-| **`SNN v2 + TBD` (`dev`-FROC `z=8.5`)** | `7/17` | 41.2% | 6 | 53.8% | 9.78 px |
-| `Raw Events + TBD` (`z=10.0`) | `6/17` | 35.3% | 7 | 46.2% | 10.62 px |
-| `Raw Events + TBD` (`z=8.5`) | `6/17` | 35.3% | 9 | 40.0% | 10.62 px |
-| `BG-Tx LORO + TBD` (`z=10.0 / 8.5`) | `0/17` | 0.0% | 2 | 0.0% | — |
-| `30 fps` proxy (`v3`-tuned `t=1,c=3,h=4`) | `12/17` | 70.6% | 45 | 21.1% | 4.97 px |
-| `200 fps` proxy (`v2`-locked `t=1,c=3,h=6`) | `2/17` | 11.8% | 1 | 66.7% | 3.44 px |
+| **`SNN v2 + TBD` (`val30`-locked `z=10.0`)** | `5/17` | 29.4% [13.3–53.1 / 15.4–50.0] | **2** | **71.4% [35.9–91.8 / 37.5–100.0]** | 5.93 px |
+| **`SNN v2 + TBD` (`dev`-FROC `z=8.5`)** | `7/17` | 41.2% [21.6–64.0 / 27.3–57.1] | 6 | 53.8% [29.1–76.8 / 42.9–70.0] | 9.78 px |
+| `Raw Events + TBD` (`z=10.0`) | `6/17` | 35.3% [17.3–58.7 / 20.0–53.3] | 7 | 46.2% [23.2–70.9 / 18.8–87.5] | 10.62 px |
+| `SNN v2 + KF` (`v3`-tuned `0.55, 15`) | `3/17` | 17.6% [6.2–41.0 / 0.0–37.5] | 10 | 23.1% [8.2–50.3 / 0.0–66.7] | 9.48 px |
+| `30 fps` proxy (`v3`-tuned `t=1,c=3,h=4`) | `12/17` | 70.6% [46.9–86.7 / 42.9–87.5] | 45 | 21.1% [12.5–33.3 / 17.1–25.6] | **4.97 px** |
+| `60 fps` proxy (`v3`-tuned `t=1,c=1,h=4`) | `17/17` | 100.0% [81.6–100.0 / 100.0–100.0] | 5532 | 0.3% [0.2–0.5 / 0.2–0.4] | 8.29 px |
+| `200 fps` proxy (`v3`-tuned `t=1,c=1,h=2`) | `16/17` | 94.1% [73.0–99.0 / 85.0–100.0] | 6359 | 0.3% [0.2–0.4 / 0.2–0.3] | 7.40 px |
 
-> **Note on `ISS_2_td (91.5s)` regression:** Locking `eval_real_sky.py` to the `val30`-tuned sigmoid threshold (`pt=0.45`, `hp=30 Hz`) suppressed `ISS_2_td (91.5s)` from `2/2` to `0/2` (`0` preds) because its peak sigmoid probabilities sit in `[0.35, 0.45]` (`pt=0.35` recovers `1/2` with `1` pred).
+**Matched-FP Recall on the 5 Blind Recordings (`results/real_sky_blind_froc.png`):** Comparing Pareto envelopes across all trackers at matched false-positive budgets shows `SNN v2 + TBD` matches or leads every baseline at `<=2`, `<=6`, and `<=10` FP:
+
+| Tracker (Pareto Envelope, 5 Blind Recordings) | Recall @ `<= 2` FP | Recall @ `<= 6` FP | Recall @ `<= 10` FP |
+| :--- | :---: | :---: | :---: |
+| **`SNN v2 + TBD`** | **`5/17` (29.4%)** | **`7/17` (41.2%)** | **`8/17` (47.1%)** |
+| `Raw Events + TBD` | `5/17` (29.4%) | `5/17` (29.4%) | `6/17` (35.3%) |
+| `30 fps` proxy | `4/17` (23.5%) | `6/17` (35.3%) | `8/17` (47.1%) |
+| `60 fps` proxy | `4/17` (23.5%) | `4/17` (23.5%) | `4/17` (23.5%) |
+| `SNN v2 + KF` | `2/17` (11.8%) | `2/17` (11.8%) | `3/17` (17.6%) |
+| `200 fps` proxy | `2/17` (11.8%) | `2/17` (11.8%) | `2/17` (11.8%) |
+
+> **Consistent `v3`-tuned Dev Windows (`4` windows, `7` targets):** With `v3`-tuned configs, `30 fps` reaches `6/7` (`12` FP, `33.3%` prec) while `60/200 fps` explode to `4,200 / 4,143` FP (`0.1–0.2%` prec) and `SNN v2 + KF (0.55,15)` gets `0/7` (`2` FP); `SNN v2 + TBD` stays at `2/7` (`1` FP, `66.7%` prec) at `z=10.0` and `5/7` (`6` FP, `45.5%` prec) at `z=8.5`.
 >
-> **Updated LODR Handoff Budget (`analysis/lodr_error_budget.py`):** Sliding `1.0 s` TBD trades `5.5 ms` streaming latency for clutter suppression during acquisition, handing off state `(x(T), v)` extrapolated over `dt_handoff = 0.15 s`. At `800 km` slant range (`<= 100 m` gate), wide-field `1.5°` acquisition optics fail (`396–411 m`), `0.4°` optics are borderline (`106–110 m`), and **`0.3°` fine-tracking optics pass (`79.3 m` on `test60`, `82.1 m` on blind ATIS)**.
+> **Note on `ISS_2_td (91.5s)` threshold sensitivity:** Locking `eval_real_sky.py` to `pt=0.45` (`hp=30 Hz`) suppressed `ISS_2_td (91.5s)` from `2/2` to `0/2` (`0` preds) because its peak sigmoid probabilities sit in `[0.35, 0.45]` (`pt=0.35` recovers `1/2` with `1` pred)—indicating fragile real-sky probability calibration for frame-by-frame KF decoding.
+>
+> **Updated LODR Handoff Budget (`analysis/lodr_error_budget.py`):** Sliding `1.0 s` TBD trades `5.5 ms` streaming latency for clutter suppression during acquisition, handing off state `(x(T), v)` extrapolated over `dt_handoff = 0.15 s`. At `800 km` slant range (`<= 100 m` gate), wide-field `1.5°` acquisition optics fail (`396–411 m`) and `0.4°` optics are borderline (`106–110 m`). Under a **plate-scale scaling assumption** (assuming the `~6 px` centroiding error carries over without re-simulating angular speed in `px/s`, PSF size, or per-pixel SNR at the narrower plate scale), `0.3°` fine-tracking optics would meet the gate (`79.3 m` on `test60`, `82.1 m` on blind ATIS).
 
 #### Diagnosing the Sim-to-Real Gap (Measured Target Statistics & SNN Heatmap Probe)
 
